@@ -1,0 +1,63 @@
+// Crea cada medida por separado: Modelado > Nueva medida.
+// La tabla de datos debe llamarse Campana.
+
+Clientes evaluados = COUNTROWS('Campana')
+
+Contactos priorizados =
+CALCULATE([Clientes evaluados], 'Campana'[seleccionado] = 1)
+
+Compradores observados = SUM('Campana'[compra])
+
+Compradores priorizados =
+CALCULATE([Compradores observados], 'Campana'[seleccionado] = 1)
+
+Tasa compra base = DIVIDE([Compradores observados], [Clientes evaluados])
+
+Tasa compra priorizados = DIVIDE([Compradores priorizados], [Contactos priorizados])
+
+Concentracion compradores = DIVIDE([Tasa compra priorizados], [Tasa compra base])
+
+Compradores captados = DIVIDE([Compradores priorizados], [Compradores observados])
+
+Compras estimadas =
+CALCULATE(SUM('Campana'[probabilidad_compra]), 'Campana'[seleccionado] = 1)
+
+Probabilidad media seleccion =
+CALCULATE(AVERAGE('Campana'[probabilidad_compra]), 'Campana'[seleccionado] = 1)
+
+Gasto estimado si compra =
+CALCULATE(AVERAGE('Campana'[gasto_estimado_si_compra_usd]), 'Campana'[seleccionado] = 1)
+
+Gasto real compradores =
+CALCULATE(AVERAGE('Campana'[gasto_medio_usd]), 'Campana'[compra] = 1)
+
+Gasto estimado compradores test =
+CALCULATE(AVERAGE('Campana'[gasto_estimado_si_compra_usd]), 'Campana'[compra] = 1)
+
+Error medio gasto =
+AVERAGEX(
+    FILTER('Campana', 'Campana'[compra] = 1 && NOT(ISBLANK('Campana'[gasto_medio_usd]))),
+    ABS('Campana'[gasto_medio_usd] - 'Campana'[gasto_estimado_si_compra_usd])
+)
+
+Clientes tramo seleccion =
+CALCULATE([Clientes evaluados], 'Campana'[seleccionado] = 1)
+
+// Para una curva de captacion que responda a filtros:
+// Modelado > Nueva tabla. La siguiente es una TABLA, no una medida.
+Cobertura = GENERATESERIES(0, 100, 5)
+
+// Nueva medida. No crear relaciones entre Cobertura y Campana.
+Captacion por cobertura =
+VAR Universo = ALLSELECTED('Campana')
+VAR Porcentaje = DIVIDE(MAX('Cobertura'[Value]), 100)
+VAR Numero = ROUNDUP(COUNTROWS(Universo) * Porcentaje, 0)
+VAR Priorizados = TOPN(Numero, Universo, 'Campana'[probabilidad_compra], DESC, 'Campana'[id_cliente], ASC)
+RETURN
+DIVIDE(
+    COALESCE(SUMX(Priorizados, 'Campana'[compra]), 0),
+    SUMX(Universo, 'Campana'[compra])
+)
+
+// Columna calculada en Cobertura (Modelado > Nueva columna):
+Porcentaje contactos = DIVIDE('Cobertura'[Value], 100)
